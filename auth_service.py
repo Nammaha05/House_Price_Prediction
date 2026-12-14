@@ -9,28 +9,46 @@ class AuthServiceError(Exception):
     """A safe, user-facing authentication error."""
 
 
+
 def get_supabase_config():
+    import os
     import streamlit as st
     from streamlit.errors import StreamlitSecretNotFoundError
 
+    # First, try to read Streamlit secrets
     try:
         settings = st.secrets["supabase"]
     except (StreamlitSecretNotFoundError, KeyError):
-        return None
+        settings = {}
 
+    # Read environment variables first.
+    # If unavailable, use values from secrets.toml.
     try:
-        url = settings["url"].strip()
-        anon_key = settings["anon_key"].strip()
-    except (KeyError, AttributeError, TypeError):
+        url = (
+            os.getenv("SUPABASE_URL")
+            or settings.get("url", "")
+        ).strip()
+
+        anon_key = (
+            os.getenv("SUPABASE_ANON_KEY")
+            or settings.get("anon_key", "")
+        ).strip()
+
+    except (AttributeError, TypeError):
         raise AuthServiceError(
             "Supabase settings must include a project URL and anon key."
         ) from None
+
+    if not url and not anon_key:
+        return None
 
     if not url or not anon_key:
         raise AuthServiceError(
             "Supabase settings must include a project URL and anon key."
         )
+
     return {"url": url, "anon_key": anon_key}
+
 
 
 def _validate_config(config):
