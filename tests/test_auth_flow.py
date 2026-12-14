@@ -41,6 +41,14 @@ def make_session():
     }
 
 
+def assert_scroll_request(app, section_id):
+    iframe = next(element for element in app._tree if element.type == "iframe")
+    srcdoc = iframe.proto.srcdoc
+    assert f'getElementById("{section_id}")' in srcdoc
+    assert "scrollIntoView" in srcdoc
+    assert "behavior: \"smooth\"" in srcdoc
+
+
 class AuthenticationFlowTests(unittest.TestCase):
     def create_app(self):
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"))
@@ -76,12 +84,7 @@ class AuthenticationFlowTests(unittest.TestCase):
         app.button(key="continue_as_guest").click().run()
         self.assertFalse(app.exception)
         self.assertIsNone(app.session_state["scroll_target"])
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
 
         app.button(key="predict_header").click().run()
         app.button(key="continue_to_auth").click().run()
@@ -96,12 +99,7 @@ class AuthenticationFlowTests(unittest.TestCase):
         self.assertFalse(
             any(text_input.key == "signup_name" for text_input in app.text_input)
         )
-        self.assertTrue(
-            any(
-                'document.getElementById("signup-login")' in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "signup-login")
 
         app.button(key="go_signup").click().run()
         self.assertFalse(app.exception)
@@ -162,26 +160,14 @@ class AuthenticationFlowTests(unittest.TestCase):
         app.button(key="continue_authenticated").click().run()
         self.assertFalse(app.exception)
         self.assertIsNone(app.session_state["scroll_target"])
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                and "scrollIntoView" in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
 
         app.button(key="predict_header").click().run()
         self.assertFalse(app.exception)
         self.assertFalse(
             any(button.key == "continue_as_guest" for button in app.button)
         )
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                and "scrollIntoView" in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
 
     def test_authenticated_navigation_buttons_scroll_to_property_details(self):
         app = AppTest.from_file(str(PROJECT_ROOT / "app.py"))
@@ -194,24 +180,12 @@ class AuthenticationFlowTests(unittest.TestCase):
         self.assertFalse(
             any(button.key == "continue_as_guest" for button in app.button)
         )
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                and "scrollIntoView" in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
 
         app.button(key="continue_authenticated").click().run()
         self.assertFalse(app.exception)
         self.assertIsNone(app.session_state["scroll_target"])
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                and "scrollIntoView" in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
 
     def test_login_scrolls_to_prediction_and_logout_returns_to_single_page(self):
         app = self.create_app()
@@ -230,12 +204,7 @@ class AuthenticationFlowTests(unittest.TestCase):
         self.assertIsNone(app.session_state["scroll_target"])
         self.assertTrue(app.slider)
         self.assertTrue(app.button(key="logout"))
-        self.assertTrue(
-            any(
-                'document.getElementById("property-details")' in element.value
-                for element in app.html
-            )
-        )
+        assert_scroll_request(app, "property-details")
         app.button(key="predict_header").click().run()
         self.assertFalse(
             any(button.key == "continue_as_guest" for button in app.button)
