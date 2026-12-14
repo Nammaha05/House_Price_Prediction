@@ -130,6 +130,7 @@ st.session_state.setdefault("auth_view", "landing")
 st.session_state.setdefault("auth_session", None)
 st.session_state.setdefault("auth_notice", None)
 st.session_state.setdefault("scroll_target", None)
+st.session_state.setdefault("scroll_request_id", 0)
 st.session_state.setdefault("guest_prediction_history", [])
 
 
@@ -140,19 +141,36 @@ def _section_anchor(section_id):
 
 
 def _scroll_to_section(section_id):
-    st.html(
+    st.iframe(
         f"""
+        <div data-scroll-request="{st.session_state['scroll_request_id']}"></div>
         <script>
         (() => {{
-            const target = document.getElementById("{section_id}");
-            if (target) {{
-                target.scrollIntoView({{ behavior: "smooth", block: "start" }});
-            }}
+            let attempts = 0;
+            const scrollWhenReady = () => {{
+                const target = window.parent.document.getElementById("{section_id}");
+                if (target) {{
+                    target.scrollIntoView({{ behavior: "smooth", block: "start" }});
+                    return;
+                }}
+                if (attempts < 30) {{
+                    attempts += 1;
+                    window.setTimeout(scrollWhenReady, 100);
+                }}
+            }};
+            window.setTimeout(scrollWhenReady, 100);
         }})();
         </script>
         """,
-        unsafe_allow_javascript=True,
+        height=1,
+        alt="Property details navigation",
     )
+
+
+def _request_section_scroll(section_id):
+    st.session_state["scroll_target"] = section_id
+    st.session_state["scroll_request_id"] += 1
+    st.rerun()
 
 
 def _show_auth_landing():
@@ -220,13 +238,14 @@ def _show_signup():
                 if user_session is not None:
                     st.session_state["auth_session"] = user_session
                     st.session_state["auth_view"] = "home"
-                    st.session_state["scroll_target"] = "property-details"
                 else:
                     st.session_state["auth_notice"] = (
                         "Your account was created. Check your email to confirm it, "
                         "then log in."
                     )
                     st.session_state["auth_view"] = "login"
+                if user_session is not None:
+                    _request_section_scroll("property-details")
                 st.rerun()
 
     if st.button("Back to welcome", key="signup_back", icon=":material/arrow_back:"):
@@ -272,11 +291,10 @@ def _show_login():
                     config, email, password
                 )
                 st.session_state["auth_view"] = "home"
-                st.session_state["scroll_target"] = "property-details"
             except auth_service.AuthServiceError as error:
                 st.error(str(error))
             else:
-                st.rerun()
+                _request_section_scroll("property-details")
 
     if st.button("Back to welcome", key="login_back", icon=":material/arrow_back:"):
         st.session_state["auth_view"] = "landing"
@@ -293,12 +311,10 @@ def _show_predict_dialog():
             key="continue_as_guest",
             type="primary",
         ):
-            st.session_state["scroll_target"] = "property-details"
-            st.rerun()
+            _request_section_scroll("property-details")
         if st.button("First Signup or Login", key="continue_to_auth"):
             st.session_state["auth_view"] = "landing"
-            st.session_state["scroll_target"] = "signup-login"
-            st.rerun()
+            _request_section_scroll("signup-login")
 
 
 auth_session = st.session_state.get("auth_session")
@@ -342,8 +358,7 @@ with st.container(
         icon=":material/analytics:",
     ):
         if is_authenticated:
-            st.session_state["scroll_target"] = "property-details"
-            st.rerun()
+            _request_section_scroll("property-details")
         _show_predict_dialog()
 
 _section_anchor("website-introduction")
@@ -371,8 +386,7 @@ with st.container(border=True):
             key="continue_authenticated",
             type="primary",
         ):
-            st.session_state["scroll_target"] = "property-details"
-            st.rerun()
+            _request_section_scroll("property-details")
     else:
         auth_view = st.session_state.get("auth_view")
         if auth_view == "signup":
@@ -629,6 +643,10 @@ def _show_prediction_dashboard(predictions):
 
 
 _section_anchor("property-details")
+scroll_target = st.session_state.get("scroll_target")
+if scroll_target == "property-details":
+    st.session_state["scroll_target"] = None
+    _scroll_to_section(scroll_target)
 st.header(
     "Property Details and House Price Prediction",
     icon=":material/home:",
@@ -833,7 +851,7 @@ st.caption(
 )
 
 scroll_target = st.session_state.get("scroll_target")
-if scroll_target:
+if scroll_target == "signup-login":
     st.session_state["scroll_target"] = None
     _scroll_to_section(scroll_target)
 
