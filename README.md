@@ -36,6 +36,8 @@ Linear Regression is used to predict house prices based on selected property fea
    streamlit run app.py
    ```
 
+##Live link: https://house-price-prediction-x874.onrender.com/
+
 ## Dataset
 The model is trained using the Ames Housing dataset.
 
